@@ -14,10 +14,15 @@
 .markdown a.wikilink.missing { color: var(--muted); opacity: .8; }
 .markdown ul, .markdown ol { padding-left: 1.6em; }
 .markdown li + li { margin-top: .2em; }
-.markdown li:has(> input[type=checkbox]) { list-style: none; margin-left: -1.4em; }
+/* Checklist items: no bullet, the checkbox sits where the bullet would be. A blank line between items puts the
+   text (and the checkbox) in a <p>, so both shapes count. */
+/* The checkbox hangs in the left margin, so wrapped lines and sub-items line up with the item's text. */
+.markdown li:has(> input[type=checkbox], > p:first-child > input[type=checkbox]:first-child) { list-style: none; margin-left: -1.4em; padding-left: 1.5em; position: relative; }
+.markdown li > input[type=checkbox]:first-child, .markdown li > p:first-child > input[type=checkbox]:first-child { position: absolute; left: 0; top: calc(.8em - 7px); margin: 0; }
+.markdown li:has(> p:first-child > input[type=checkbox]:first-child) > p { margin-bottom: .3em; }
 .markdown input[type=checkbox] { margin-right: .5em; accent-color: var(--accent); width: 14px; height: 14px; vertical-align: -2px; }
 .markdown input[type=checkbox]:not([disabled]) { cursor: pointer; }
-.markdown li:has(> input[type=checkbox]:checked) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.markdown li:has(> input[type=checkbox]:checked), .markdown li > p:first-child:has(> input[type=checkbox]:first-child:checked) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
 .markdown blockquote { padding: .1em 1em; border-left: 3px solid var(--accent); color: var(--muted); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
 .markdown blockquote p { margin: .5em 0; }
 .markdown code { font: 0.87em var(--mono); background: var(--code-bg); color: var(--code); padding: .15em .4em; border-radius: 5px; }
