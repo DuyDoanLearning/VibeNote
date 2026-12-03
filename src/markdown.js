@@ -73,8 +73,35 @@ marked.use({
   ],
 });
 
-export function renderMarkdown(md) {
-  return DOMPurify.sanitize(marked.parse(bareTasks(md)), { ADD_ATTR: ['target'] });
+// lines: true marks each top-level block with the editor line it starts on (data-line, 0-based), so the editor
+// and the preview can scroll together (src/scroll-sync.js).
+export function renderMarkdown(md, { lines = false } = {}) {
+  const src = bareTasks(md);
+  const html = DOMPurify.sanitize(marked.parse(src), { ADD_ATTR: ['target'] });
+  if (!lines) return html;
+  try { return markLines(src, html); } catch { return html; }
+}
+
+const BLOCK_TAG = { paragraph: 'P', list: /^[OU]L$/, code: 'PRE', blockquote: 'BLOCKQUOTE', table: 'TABLE', hr: 'HR', mathBlock: 'DIV' };
+function markLines(src, html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  const kids = [...tpl.content.children];
+  let k = 0, pos = 0, line = 0;
+  for (const t of marked.lexer(src)) {
+    const at = t.raw ? src.indexOf(t.raw, pos) : -1;
+    if (at < 0) continue; // not text of the note (the footnotes plugin adds a "Footnotes" token up front)
+    for (; pos < at; pos++) if (src.charCodeAt(pos) === 10) line++;
+    const start = line;
+    for (const end = at + t.raw.length; pos < end; pos++) if (src.charCodeAt(pos) === 10) line++;
+    const want = t.type === 'heading' ? `H${t.depth}` : BLOCK_TAG[t.type];
+    if (!want) continue; // blank lines, raw HTML, link and footnote definitions: no block of their own to match
+    // The next element of that kind (raw HTML can put extra elements in between).
+    for (let j = k; j < Math.min(k + 4, kids.length); j++) {
+      if (want instanceof RegExp ? want.test(kids[j].tagName) : kids[j].tagName === want) { kids[j].dataset.line = start; k = j + 1; break; }
+    }
+  }
+  return tpl.innerHTML;
 }
 
 // ---------- mermaid (loaded lazily; it's big) ----------
@@ -160,6 +187,7 @@ export async function postProcess(root, { dir, dark, onTask, copyButtons = false
     note.className = 'ck-note';
     note.textContent = rest.length ? rest.join(' ') : 'Shown in Confluence · kept unchanged when you push';
     box.append(label, note);
+    if (code.parentElement.dataset.line) box.dataset.line = code.parentElement.dataset.line;
     code.parentElement.replaceWith(box);
   });
   if (copyButtons) {
@@ -226,6 +254,7 @@ export async function postProcess(root, { dir, dark, onTask, copyButtons = false
       div.title = 'Click to zoom';
       div.addEventListener('click', () => zoomView(div));
     }
+    if (code.parentElement.dataset.line) div.dataset.line = code.parentElement.dataset.line;
     code.parentElement.replaceWith(div);
   }
 }

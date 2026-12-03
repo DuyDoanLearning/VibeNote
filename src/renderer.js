@@ -1,6 +1,7 @@
 // VibeNote — renderer: state, sidebar, note list, editor/preview, palette and dialogs.
 import { createEditor } from './editor.js';
 import { renderMarkdown, postProcess, setLinkResolver } from './markdown.js';
+import { createScrollSync } from './scroll-sync.js';
 import { parseQuery, matchQuery, fuzzy } from './search.js';
 import { applyTheme } from './theme.js';
 import { createAgentPanel } from './agent-panel.js';
@@ -327,6 +328,7 @@ async function openNote(path) {
   S.meta = data.meta;
   S.dirty = false;
   S.touched = false;
+  scrollSync?.reset();
   const pj = projectUI?.projectOf(n);
   if (pj) { S.project = pj; store('project', pj); }
   editor.setDoc(data.body, !!n.trashed, langOf(n));
@@ -1295,6 +1297,7 @@ function addTag(v) {
 
 let previewTimer = null;
 let previewSeq = 0;
+let scrollSync = null; // src/scroll-sync.js, set up in init
 function schedulePreview() {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(renderPreview, 120);
@@ -1307,7 +1310,7 @@ async function renderPreview(force = false) {
   const tmp = document.createElement('div');
   const text = editor.text();
   const title = currentNote()?.title || '';
-  tmp.innerHTML = (startsWithTitle(text, title) ? '' : `<h1 class="print-title">${esc(title)}</h1>`) + renderMarkdown(text);
+  tmp.innerHTML = (startsWithTitle(text, title) ? '' : `<h1 class="print-title">${esc(title)}</h1>`) + renderMarkdown(text, { lines: true });
   await postProcess(tmp, {
     dir: dirOf(S.current),
     dark: isDark(),
@@ -1320,6 +1323,7 @@ async function renderPreview(force = false) {
   const top = box.scrollTop;
   box.replaceChildren(...tmp.childNodes);
   box.scrollTop = top;
+  scrollSync?.refresh();
 }
 
 function updateStatus() {
@@ -1809,7 +1813,7 @@ async function openSettings() {
       <label class="row"><span>Vim key bindings</span><input type="checkbox" data-k="vim"></label>
       <label class="row"><span>Spell check</span><input type="checkbox" data-k="spellcheck"></label>
       <label class="row"><span>Fetch page titles when pasting links</span><input type="checkbox" data-k="linkTitles"></label>
-      <label class="row"><span>Sync preview scrolling</span><input type="checkbox" data-k="scrollSync"></label>
+      <label class="row"><span>Scroll editor and preview together</span><input type="checkbox" data-k="scrollSync"></label>
       <div class="group-label">Claude</div>
       <label class="row"><span>Claude panel model</span><select data-k="agentModel">${MODEL_OPTS('Claude Code’s default')}</select></label>
       <label class="row"><span>What Claude may do without asking</span><select data-k="agentMode"><option value="default">Ask every time</option><option value="acceptEdits">Auto-approve edits</option><option value="allowAll">Allow everything</option><option value="plan">Plan only</option></select></label>
@@ -2075,14 +2079,8 @@ function bindUI() {
   window.addEventListener('vibe:insert-image', insertImages);
   $('#fwd-btn').addEventListener('click', () => navigate(1));
 
-  // Keep the preview roughly in step with the editor while scrolling (split view)
-  const scroller = editor.view.scrollDOM;
-  scroller.addEventListener('scroll', () => {
-    if (!S.settings.scrollSync || S.mode !== 'split') return;
-    const max = scroller.scrollHeight - scroller.clientHeight;
-    const box = $('#preview');
-    box.scrollTop = max > 0 ? (scroller.scrollTop / max) * (box.scrollHeight - box.clientHeight) : 0;
-  }, { passive: true });
+  // Split view: editor and preview scroll together, both ways, lined up by content
+  scrollSync = createScrollSync({ view: editor.view, box: $('#preview'), enabled: () => S.settings.scrollSync && S.mode === 'split' && !isApi() && !isHtml() });
   $('#pin-btn').addEventListener('click', () => runCommand('toggle-pin'));
   $('#restore-btn').addEventListener('click', () => restoreNote(S.current));
   $('#delete-btn').addEventListener('click', () => deleteForever(S.current));
