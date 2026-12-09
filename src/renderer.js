@@ -26,6 +26,7 @@ const api = window.vibe;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const SINGLE = new URLSearchParams(location.search).get('note');
+const FRESH = new URLSearchParams(location.search).has('fresh'); // a New Window: starts with no note open
 
 const STATUS = {
   active: { label: 'Active', color: '#3b82f6' },
@@ -1337,7 +1338,7 @@ function setStatusSaved(saved) {
 }
 function updateTitle() {
   const n = currentNote();
-  document.title = SINGLE && n ? n.title : 'VibeNote';
+  document.title = n ? n.title : 'VibeNote'; // the Window menu lists windows by this
 }
 
 function setMode(m) {
@@ -1964,6 +1965,7 @@ const COMMANDS = [
   { id: 'insert-image', title: 'Insert Image…', key: '⇧⌘U', when: needNote, run: insertImages },
   { id: 'copy-link', title: 'Copy Link to Note', key: '⌥⌘L', when: () => !!S.current, run: () => copyLink() },
   { id: 'history', title: 'Version History', key: '⌥⌘Y', when: needNote, run: openHistory },
+  { id: 'new-window', title: 'New Window', key: '⌃⌘N', run: () => api.newWindow() },
   { id: 'open-window', title: 'Open Note in New Window', key: '⌥⌘O', when: () => !!S.current && !SINGLE, run: async () => { await save(); api.openWindow(S.current); } },
   { id: 'export-html', title: 'Export as HTML', when: () => !!S.current && !isRaw(), run: () => exportNote('html') },
   { id: 'export-pdf', title: 'Export as PDF', key: '⇧⌘E', when: () => !!S.current && !isRaw(), run: () => exportNote('pdf') },
@@ -2314,6 +2316,7 @@ window.addEventListener('vibe:api-docs', (e) => {
   applyTheme(await api.currentTheme());
   setMode(S.mode);
   await refresh();
+  if (FRESH) return;
   const target = SINGLE || load('last', null);
   const first = (target && S.notes.find((n) => n.path === target)) || (!SINGLE && visibleNotes()[0]);
   if (first) await openNote(first.path);

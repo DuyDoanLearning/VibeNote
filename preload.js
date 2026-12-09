@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld('vibe', {
   moveNotebook: invoke('notebook:move'),
   deleteNotebook: invoke('notebook:delete'),
   openWindow: invoke('window:open-note'),
+  newWindow: invoke('window:new'),
   getSettings: invoke('settings:get'),
   setSettings: invoke('settings:set'),
   popup: invoke('menu:popup'),

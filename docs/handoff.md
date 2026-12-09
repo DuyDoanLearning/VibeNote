@@ -32,6 +32,14 @@ open directly from the home page. See `docs/workspace-spec.md` → Step 2 and CL
 isolated profile (open, save through the editor's message, outside change reloads, write guards, a real 67 KB
 diagram renders). Real keyboard shortcuts inside the editor could not be tested automatically.
 
+## 2026-12-09: Several windows
+
+- **New Window** (⌃⌘N, File menu, Dock menu, ⌘K "New Window"): a full extra window (`newWindow()` in main.js → `createWindow(null, { fresh: true, bounds })`), placed 28 px down/right of the current one. It loads with `?fresh=1` (`FRESH` in renderer.js) so it starts with no note open. The old single-note window (⌥⌘O, `?note=`) is unchanged.
+- Windows share notes through the existing `vault:changed` broadcast: a window with no unsaved typing reloads the note when another window saves it (both typing at once = last save wins, as with Claude edits). `localStorage` (last note, filter, layout) is shared, so the app reopens with whatever the last-used window had.
+- **Claude panel events now go to every window** (`agentSend` broadcasts; each panel already shows only its own chat key), so two windows can follow the same chat. Answering an Allow/Deny card closes it in the other windows (`agent:permission-reply` broadcasts a `permission_cancel`).
+- `document.title` is now the open note's title in every window (the Window menu lists windows by it).
+- Tested in an isolated profile: two windows, offset placement, fresh window empty, edit in one shows in the other, closing one keeps the other, single-note window still works; `npm run smoke` passes. Not built: reopening all windows after a restart.
+
 ## 2026-11-19: Allow everything, helper agents view
 
 - **Allow everything** (`allowAll`, a VibeNote mode, per chat or as the default in Settings → Claude): the SDK runs in its normal `default` mode and VibeNote's `canUseTool` approves everything itself (`autoAllowed` in main.js) except AskUserQuestion / ExitPlanMode and risky Bash (`RISKY`). A PreToolUse hook (`mustAsk` → `permissionDecision: 'ask'`) forces risky commands back to the user even when a settings rule would allow them. **Don't map it to the SDK's `acceptEdits`**: that mode lets `rm` / `mv` in the working folder through without calling `canUseTool` (found in the live test). Switching a chat to it approves its waiting cards.

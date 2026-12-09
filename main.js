@@ -853,6 +853,7 @@ ipcMain.handle('notebook:delete', async (_e, rel) => {
 });
 
 ipcMain.handle('window:open-note', (_e, p) => { createWindow(inRoot(p)); });
+ipcMain.handle('window:new', (e) => { newWindow(winOf(e)); });
 
 ipcMain.handle('settings:get', () => config.settings);
 ipcMain.handle('settings:set', (_e, patch) => {
@@ -1053,8 +1054,10 @@ function systemPromptFor(project, info = {}) {
   return lines.join('\n');
 }
 
-function agentSend(wc, key, evt) {
-  if (wc && !wc.isDestroyed()) wc.send('agent:event', { key, evt });
+// Every window gets every chat's events: each Claude panel shows only the chat it has open (by key), so two
+// windows can follow the same chat. `wc` (the window that last used the chat) is kept for the callers.
+function agentSend(_wc, key, evt) {
+  broadcast('agent:event', { key, evt });
 }
 
 // Keep a condensed transcript for display/resume.
@@ -1168,7 +1171,7 @@ async function ensureChat(wc, key, project) {
           resolve(decision);
         }
       };
-      permissionWaits.set(id, { finish, input, suggestions });
+      permissionWaits.set(id, { finish, input, suggestions, key });
       signal?.addEventListener('abort', () => { if (permissionWaits.has(id)) { finish(null); agentSend(state.wc, key, { kind: 'permission_cancel', id }); } });
       const risky = chatPrefs(key).mode === 'allowAll' && tool === 'Bash';
       const evt = { kind: 'permission', id, tool, input, title, reason: risky ? 'Asked even with “Allow everything”: this command can’t be undone.' : reason, canRemember: !!suggestions?.length && !risky };
@@ -1845,6 +1848,8 @@ ipcMain.handle('chats:export', async (_e, { cwd, id }) => {
 ipcMain.handle('agent:permission-reply', (_e, id, reply) => {
   const w = permissionWaits.get(id);
   if (!w) return;
+  // The window that answered has already closed its card; this closes the same card in other windows.
+  setTimeout(() => broadcast('agent:event', { key: w.key, evt: { kind: 'permission_cancel', id, label: reply.decision === 'deny' ? 'Denied in another window' : 'Answered in another window' } }), 0);
   if (reply.decision === 'deny') return w.finish({ behavior: 'deny', message: reply.message || 'The user declined this action.' });
   const out = { behavior: 'allow', updatedInput: reply.answers ? { ...w.input, answers: reply.answers } : w.input };
   if (reply.decision === 'always' && w.suggestions?.length) out.updatedPermissions = w.suggestions.map((s) => ({ ...s, destination: 'session' }));
@@ -2484,13 +2489,22 @@ ipcMain.on('app:flushed', (e) => {
 });
 
 // ---------- windows & menu ----------
-function createWindow(notePath) {
+// A full extra window (sidebar, list, editor, Claude panel), placed a little below and right of `from`.
+// It starts without a note open, so two windows don't begin on the same note.
+function newWindow(from) {
+  from ||= BrowserWindow.getFocusedWindow();
+  const b = from && !from.isDestroyed() && !from.isFullScreen() ? from.getBounds() : null;
+  return createWindow(null, { fresh: true, ...(b && { bounds: { x: b.x + 28, y: b.y + 28, width: b.width, height: b.height } }) });
+}
+
+function createWindow(notePath, opts = {}) {
   const single = !!notePath;
   const w = new BrowserWindow({
     width: single ? 860 : 1280,
     height: single ? 780 : 820,
     minWidth: single ? 480 : 820,
     minHeight: 420,
+    ...opts.bounds,
     show: false,
     title: 'VibeNote',
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -2504,7 +2518,7 @@ function createWindow(notePath) {
     },
   });
   w.once('ready-to-show', () => w.show());
-  w.loadFile(path.join(__dirname, 'index.html'), single ? { query: { note: notePath } } : undefined);
+  w.loadFile(path.join(__dirname, 'index.html'), single ? { query: { note: notePath } } : opts.fresh ? { query: { fresh: '1' } } : undefined);
 
   const openExternal = (url) => /^(https?|mailto):/i.test(url) && shell.openExternal(url);
   w.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });
@@ -2558,6 +2572,7 @@ function buildMenu() {
         item('New API Spec (Swagger)', 'new-api', 'CmdOrCtrl+Alt+N'),
         item('New HTML Page', 'new-html'),
         item('New Notebook', 'new-notebook', 'CmdOrCtrl+Shift+N'),
+        { label: 'New Window', accelerator: isMac ? 'Cmd+Ctrl+N' : 'Ctrl+Alt+Shift+N', click: () => newWindow() },
         item('Open Note in New Window', 'open-window', 'CmdOrCtrl+Alt+O'),
         { type: 'separator' },
         item('Export as HTML…', 'export-html'),
@@ -2745,6 +2760,7 @@ app.whenReady().then(async () => {
   }
   await syncGuide().catch((e) => console.warn('guide:', e.message));
   buildMenu();
+  if (isMac) app.dock.setMenu(Menu.buildFromTemplate([{ label: 'New Window', click: () => newWindow() }]));
   serveDrawio();
   serveHtmlPages();
   createWindow();
