@@ -32,6 +32,14 @@ open directly from the home page. See `docs/workspace-spec.md` → Step 2 and CL
 isolated profile (open, save through the editor's message, outside change reloads, write guards, a real 67 KB
 diagram renders). Real keyboard shortcuts inside the editor could not be tested automatically.
 
+## 2026-12-09: Tabs
+
+- **Tabs inside a window** (`src/tabs.js`, strip `#tabs` at the top of `#main`, shown only with 2+ tabs via `body.has-tabs`). Each tab holds one note path (+ file id, to follow renames) or nothing ("New Tab"). `openNote` redirects to another tab when that tab already has the note; `tabs.sync()` runs from `renderAll` (active tab follows `S.current`, others follow renames by id, trashed/deleted ones are dropped). Switching saves/restores editor scroll, cursor and preview scroll.
+- Keys: ⌘T new, ⌘W close (last tab → closes the window; a single-note window just closes), ⌃Tab / ⌃⇧Tab, ⌘-click a note in the list/sidebar = new tab, right-click → Open in New Tab, drag to reorder, drop a note on the strip.
+- Only the first window saves its tabs (`localStorage` `vibe.tabs` / `vibe.tab`), restored on start; New Windows (`?fresh=1`) start with one empty tab and don't save.
+- Tried macOS native window tabs first (`tabbingIdentifier`): the system tab bar covers the top of the page with `titleBarStyle: 'hiddenInset'`, so not used.
+- Tested in an isolated profile (open/switch/redirect, scroll kept, save on switch, ⌘-click, rename on disk, trash, close, fresh window, single window); `npm run smoke` passes.
+
 ## 2026-12-09: Several windows
 
 - **New Window** (⌃⌘N, File menu, Dock menu, ⌘K "New Window"): a full extra window (`newWindow()` in main.js → `createWindow(null, { fresh: true, bounds })`), placed 28 px down/right of the current one. It loads with `?fresh=1` (`FRESH` in renderer.js) so it starts with no note open. The old single-note window (⌥⌘O, `?note=`) is unchanged.

@@ -124,6 +124,7 @@ The notes folder is self-contained, so it can be synced between Macs (iCloud Dri
 | `src/markdown.js` | Markdown → HTML (marked + wiki links, math, highlight, footnotes, callouts, Mermaid) |
 | `src/theme.js` | Maps a VS Code theme to VibeNote's CSS variables |
 | `src/search.js` | Search filters and fuzzy matching |
+| `src/tabs.js` | Tabs inside a window (⌘T / ⌘W / ⌃Tab), one note per tab |
 | `src/agent-panel.js` | The Claude chat panel (messages, steps, Allow/Deny cards, questions, plans, chat switcher) |
 | `src/agent-slash.js` | Slash commands in the Claude panel |
 | `src/project-ui.js` | Projects: sidebar section, home page, new project, add documents |

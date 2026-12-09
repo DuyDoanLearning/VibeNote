@@ -17,6 +17,7 @@ import { createChangesUI } from './changes-ui.js';
 import { createProjectUI } from './project-ui.js';
 import { createDiagramUI } from './diagram-ui.js';
 import { createCodeUI } from './code-ui.js';
+import { createTabs } from './tabs.js';
 import { diffLines } from 'diff';
 import { splitTarget, parseOperation, apiOperations, embeddedSpecs, mdHeadings, linksTo } from './links.js';
 import { toggleWrap, insertLink, setHeading, toggleTask, sortLines, changeCase, joinLines } from './typing.js';
@@ -129,6 +130,7 @@ function findByTitle(t) {
 var codeUI = null; // code review: changes, file viewer, comments for Claude (created further down)
 var diagramUI = null; // draw.io diagrams: sidebar section + editor view (created further down)
 var projectUI = null; // projects: sidebar section + home page (created further down)
+let tabs = null; // tabs in this window (src/tabs.js, set up in start; none in a single-note window)
 let comments = null; // comments panel (created further down; the editor reports selections and clicks to it)
 const editor = createEditor({
   parent: $('#editor'),
@@ -311,6 +313,10 @@ async function leaveCurrent() {
 
 async function openNote(path) {
   if (path === S.current) return;
+  if (tabs && !tabs.switching) { // already open in another tab: go there
+    const j = tabs.indexOf(path);
+    if (j >= 0 && j !== tabs.active) return tabs.switchTo(j);
+  }
   await leaveCurrent();
   await diagramUI?.close(true);
   codeUI?.close(true);
@@ -754,6 +760,7 @@ function renderAll() {
   renderToolbar();
   renderMeta();
   homeSoon();
+  tabs?.sync();
 }
 
 // The project home page shows while no note is open; it asks git for news, so refresh it at most every few seconds.
@@ -838,7 +845,7 @@ function renderSidebar() {
         const row = sideRow({
           icon: n.kind === 'api' ? ICON.api : ICON.note, label: n.title, depth,
           active: n.path === S.current,
-          onClick: () => openNote(n.path),
+          onClick: (e) => (e.metaKey && tabs ? tabs.newTab(n.path) : openNote(n.path)),
           onMenu: () => { openNote(n.path).then(() => noteMenu(n)); },
         });
         row.classList.add('page-row');
@@ -1161,7 +1168,7 @@ function noteItem(n) {
     li.append(tags);
   }
 
-  li.addEventListener('click', () => openNote(n.path));
+  li.addEventListener('click', (e) => (e.metaKey && tabs ? tabs.newTab(n.path) : openNote(n.path))); // ⌘-click: in a new tab
   li.addEventListener('contextmenu', (e) => { e.preventDefault(); noteMenu(n); });
   li.addEventListener('dragstart', (e) => {
     e.dataTransfer.setData('text/vibe-note', n.path);
@@ -1439,6 +1446,7 @@ async function noteMenu(n) {
     ? [{ id: 'restore', label: 'Restore' }, { id: 'delete', label: 'Delete Forever…' }]
     : [
         ...(inConfluence(n.notebook) || n.kind === 'api' || n.kind === 'html' ? [] : [{ id: 'sub', label: 'Add Sub-note' }, { type: 'separator' }]),
+        ...(SINGLE ? [] : [{ id: 'tab', label: 'Open in New Tab' }]),
         { id: 'window', label: 'Open in New Window' },
         { id: 'pin', label: n.meta.pinned ? 'Unpin' : 'Pin to Top' },
         { id: 'link', label: 'Copy Link' },
@@ -1451,6 +1459,7 @@ async function noteMenu(n) {
   if (id === 'delete') deleteForever(n.path);
   if (id === 'sub') addSubNote(n);
   if (id === 'window') { await save(); api.openWindow(n.path); }
+  if (id === 'tab') tabs?.newTab(n.path);
   if (id === 'pin') updateMeta(n.path, (m) => { m.pinned = !m.pinned; });
   if (id === 'link') copyLink(n);
   if (id === 'reveal') api.reveal(n.path);
@@ -1966,6 +1975,11 @@ const COMMANDS = [
   { id: 'copy-link', title: 'Copy Link to Note', key: '⌥⌘L', when: () => !!S.current, run: () => copyLink() },
   { id: 'history', title: 'Version History', key: '⌥⌘Y', when: needNote, run: openHistory },
   { id: 'new-window', title: 'New Window', key: '⌃⌘N', run: () => api.newWindow() },
+  { id: 'new-tab', title: 'New Tab', key: '⌘T', when: () => !!tabs, run: () => tabs.newTab() },
+  { id: 'open-tab', title: 'Open Note in New Tab', when: () => !!tabs && !!S.current, run: () => tabs.newTab(S.current) },
+  { id: 'close-tab', title: 'Close Tab', key: '⌘W', run: () => (tabs ? tabs.close() : window.close()) },
+  { id: 'next-tab', title: 'Next Tab', key: '⌃⇥', when: () => tabs?.count > 1, run: () => tabs.step(1) },
+  { id: 'prev-tab', title: 'Previous Tab', key: '⌃⇧⇥', when: () => tabs?.count > 1, run: () => tabs.step(-1) },
   { id: 'open-window', title: 'Open Note in New Window', key: '⌥⌘O', when: () => !!S.current && !SINGLE, run: async () => { await save(); api.openWindow(S.current); } },
   { id: 'export-html', title: 'Export as HTML', when: () => !!S.current && !isRaw(), run: () => exportNote('html') },
   { id: 'export-pdf', title: 'Export as PDF', key: '⇧⌘E', when: () => !!S.current && !isRaw(), run: () => exportNote('pdf') },
@@ -2316,8 +2330,30 @@ window.addEventListener('vibe:api-docs', (e) => {
   applyTheme(await api.currentTheme());
   setMode(S.mode);
   await refresh();
+  if (!SINGLE) {
+    tabs = createTabs({
+      $, el,
+      popup: (items) => api.popup(items),
+      titleOf: (p) => S.notes.find((n) => n.path === p)?.title || 'Untitled',
+      resolve: (p, id) => S.notes.find((n) => n.path === p) || (id != null ? S.notes.find((n) => n.id === id) : null),
+      getCurrent: () => S.current,
+      open: (p) => openNote(p),
+      blank: async () => { await leaveCurrent(); await diagramUI?.close(true); codeUI?.close(true); S.home = null; closeNote(); },
+      getView: () => (S.current ? { top: editor.view.scrollDOM.scrollTop, pv: $('#preview').scrollTop, head: editor.view.state.selection.main.head } : null),
+      setView: (v) => requestAnimationFrame(() => {
+        editor.view.dispatch({ selection: { anchor: Math.min(v.head, editor.view.state.doc.length) } });
+        editor.view.scrollDOM.scrollTop = v.top;
+        $('#preview').scrollTop = v.pv;
+      }),
+      // Only the first window remembers its tabs for next time (a New Window starts with one empty tab).
+      persist: FRESH ? null : (paths, i) => { store('tabs', paths.filter(Boolean)); store('tab', Math.max(0, paths.slice(0, i).filter(Boolean).length)); },
+      onEmpty: () => window.close(),
+      openWindow: async (p) => { await save(); api.openWindow(p); },
+    });
+  }
   if (FRESH) return;
-  const target = SINGLE || load('last', null);
+  const kept = SINGLE ? [] : load('tabs', []).filter((p) => S.notes.some((n) => n.path === p && !n.trashed));
+  const target = SINGLE || (kept.length ? tabs.init(kept, Math.min(load('tab', 0), kept.length - 1)) : load('last', null));
   const first = (target && S.notes.find((n) => n.path === target)) || (!SINGLE && visibleNotes()[0]);
   if (first) await openNote(first.path);
 })();

@@ -9,6 +9,7 @@ Your notes are plain **Markdown files** in a folder on your Mac. Folders are not
 - **⌘K** command palette: jump to any note or run any command
 - **⌘N** new note · **⇧⌘N** new notebook · **⇧⌘F** search
 - **⌘1 / ⌘2 / ⌘3** editor · split · preview · **⇧⌘↵** focus mode
+- **Tabs:** **⌘T** new tab, **⌘-click** a note to open it in a new tab, **⌘W** closes one, **⌃Tab** switches
 - **⌃⌘N** opens another window: keep a guide open in one while you write in the other (**⌥⌘O** pops out just the current note)
 - Right-click notes, notebooks and the Trash for more options
 - **Sub-notes:** right-click a note → **Add Sub-note**, or drag a note onto another note in the sidebar. The sidebar shows the whole page tree, like Confluence.
