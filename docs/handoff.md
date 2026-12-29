@@ -13,6 +13,13 @@ titles or ids, colleagues' names, company names) in it.
   (The smoke test was fixed on 2026-11-13 evening: it now sets the title in the title field; `npm run smoke` passes
   on both branches.)
 
+## draw.io updated to v33.0.9 (2026-12-29)
+
+From v32.6.10. Tested in an isolated profile with real clicks, light and dark: open, rename a box, insert a shape,
+autosave, reload after an outside change, More shapes, AWS / Azure icons, formulas; no missing files. Small visible
+change: the *Extras* menu is now called *Settings*. Their new Fusion look is not part of the public source, see
+CLAUDE.md → Diagrams.
+
 ## New on `agent` since v1.1.0 (2026-11-13, late evening)
 
 **Projects workspace, step 1** (spec and next steps: `docs/workspace-spec.md`): Projects sidebar section, project
@@ -104,7 +111,7 @@ diagram renders). Real keyboard shortcuts inside the editor could not be tested 
 ## Setting up on another Mac
 
 1. `git fetch --all --tags && git checkout agent && npm install`, then `sh scripts/install-version.sh agent`.
-   The first build downloads the draw.io editor (~50 MB, from the draw.io GitHub releases) into
+   The first build downloads the draw.io editor (~55 MB, from draw.io's GitHub repository) into
    `~/Library/Caches/VibeNote/`; without it everything works except opening diagrams.
 2. Claude Code must be installed and logged in (`claude` once in Terminal).
 3. In VibeNote: link each project to its code folder again (the project's home page → *Link a code folder*, or

@@ -87,7 +87,7 @@ cp -R release/VibeNote-darwin-*/VibeNote.app /Applications/
 ```
 
 - The app isn't code-signed, so the first launch may need right-click → **Open**.
-- On the `agent` branch, the first build downloads the draw.io editor (about 50 MB, once, from the draw.io GitHub releases; the file is checked against a fixed checksum and cached in `~/Library/Caches/VibeNote/`).
+- On the `agent` branch, the first build downloads the draw.io editor (about 55 MB, once, from draw.io's GitHub repository; the file is checked against a fixed checksum and cached in `~/Library/Caches/VibeNote/`).
 - Per-machine things to set up again: link each project to its code folder, and sign in to Confluence on the first fetch.
 
 Working on the code with Claude Code: start it in this folder and it reads `CLAUDE.md`, which points to the latest status in `docs/handoff.md`.

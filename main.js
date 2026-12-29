@@ -1435,7 +1435,8 @@ const DRAWIO_PATCH = `
     init.apply(this, arguments);
     var ui = this.editorUi;
     ui.actions.put('shapes', new Action('moreShapes...', function () {
-      ui.showDialog(new MoreShapesDialog(ui, true).container, 680, 480, true, true);
+      var dlg = new MoreShapesDialog(ui, true), size = MoreShapesDialog.getSize(dlg, 680, 480);
+      ui.showDialog(dlg.container, size.width, size.height, true, true);
     }));
   };
 })();
